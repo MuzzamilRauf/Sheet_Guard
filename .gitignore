@@ -221,3 +221,18 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- SheetGuard ---
+# Throwaway research scripts
+scratch/
+# Secrets
+.env.*
+!.env.example
+# Frontend
+node_modules/
+.next/
+.pnpm-store/
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
