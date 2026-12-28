@@ -223,6 +223,8 @@ __marimo__/
 .streamlit/secrets.toml
 
 # --- SheetGuard ---
+# Workbooks: personal-use licences, never committed (README.md is)
+workbooks/*.xlsx
 # Throwaway research scripts
 scratch/
 # Secrets

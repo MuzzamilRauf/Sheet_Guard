@@ -7,12 +7,12 @@ Phase 1 of [the plan](../PLAN.md). Write one note per research item, copied from
 | R1 | Problem, users and competitors | `R1-problem-and-competitors.md` | To do |
 | R2 | Error taxonomy and MVP scope | `R2-error-taxonomy.md` | To do |
 | R3 | Prior art on detection methods | `R3-prior-art.md` | To do |
-| R4 | Spreadsheet engine feasibility | `R4-recalc-engine.md` | To do |
+| R4 | Spreadsheet engine feasibility | [R4-recalc-engine.md](R4-recalc-engine.md) | Done |
 | R5 | How impact is measured | `R5-impact.md` | To do |
 | R6 | Benchmark dataset | `R6-benchmark.md` | To do |
 | R7 | LLM choice | `R7-llm-choice.md` | To do |
 | R8 | LangGraph patterns | `R8-langgraph.md` | To do |
-| R9 | Free tiers and hosting | `R9-free-tiers.md` | To do |
+| R9 | Free tiers and hosting | [R9-free-tiers.md](R9-free-tiers.md) | Done |
 | R10 | Security and privacy | `R10-security-privacy.md` | To do |
 
 Start with R4 and R6: they carry the most risk.
