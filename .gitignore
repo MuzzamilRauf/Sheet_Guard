@@ -224,7 +224,8 @@ __marimo__/
 
 # --- SheetGuard ---
 # Workbooks: personal-use licences, never committed (README.md is)
-workbooks/*.xlsx
+workbooks/*
+!workbooks/README.md
 # Throwaway research scripts
 scratch/
 # Secrets
