@@ -11,7 +11,7 @@ Phase 1 of [the plan](../PLAN.md). Write one note per research item, copied from
 | R5 | How impact is measured | [R5-impact.md](R5-impact.md) | Done |
 | R6 | Benchmark dataset | [R6-benchmark.md](R6-benchmark.md) | Done |
 | R7 | LLM choice | [R7-llm-choice.md](R7-llm-choice.md) | Done |
-| R8 | LangGraph patterns | `R8-langgraph.md` | To do |
+| R8 | LangGraph patterns | [R8-langgraph.md](R8-langgraph.md) | Done |
 | R9 | Free tiers and hosting | [R9-free-tiers.md](R9-free-tiers.md) | Done |
 | R10 | Security and privacy | `R10-security-privacy.md` | To do |
 
