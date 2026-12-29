@@ -1,6 +1,6 @@
 # R6: Benchmark dataset
 
-**Owner:** Muhammad Muzzamil Rauf · **Date:** 2026-12-28 · **Status:** In progress (datasets downloaded and tested; injection script not done)
+**Owner:** Muhammad Muzzamil Rauf · **Date:** 2026-12-28 · **Status:** In progress (datasets tested; injection script done; Decision not written)
 
 ## Question
 How do we measure whether SheetGuard finds spreadsheet errors, and how often it raises false alarms, in a way that is repeatable and runs in CI?
@@ -35,6 +35,7 @@ Abraham & Erwig (2009) define **mutation operators for spreadsheets**, based on 
 | Reference to an empty cell | Point a reference at a blank cell | `=C7` → `=C70` |
 | Missing `$` (absolute reference) | Make an absolute reference relative | `=$B$2*C5` → `=B2*C5` |
 | Wrong operator | Change `+` to `-`, or `*` to `/` | `=B5+B6` → `=B5-B6` |
+| Deleted formula (added after the Enron check, finding 6) | Clear a formula cell | `=SUM(H19:H20)` → empty |
 
 A lesson from the same authors: about **47% of seeded faults were not detectable** when only one set of input values was used. So each injected error must be checked for whether it changes any value at all.
 
@@ -100,6 +101,26 @@ Script: `scratch/r6/convert_and_check.py`. It converts each `.xls` to `.xlsx` wi
 2. **"Precision as displayed"** files should be detected, and comparisons should allow for the rounding, or saved and recalculated values will look like errors.
 3. 3D references and defined-name ranges are rare in our data, but `formulas` cannot load files that contain them, so SheetGuard must report "not supported" clearly instead of failing.
 
+### 7. Injected errors in our 7 models (tested 2026-12-29)
+Script: `scratch/r6/inject_errors.py` (seed 42). Per workbook: 1 clean copy and 10 copies with 3–5 errors each, written to `workbooks/benchmark/injected/` (git-ignored) with one answer key, `answer_key.json`. Each copy was then recalculated with `formulas` and compared with the clean copy.
+
+| Error type | Planted | Visible | Silent |
+|---|---|---|---|
+| Wrong reference | 56 | 48 | 8 |
+| Range off by one | 10 | 7 | 3 |
+| Hard-coded number | 56 | 0 | 56 |
+| Reference to an empty cell | 59 | 55 | 4 |
+| Missing `$` | 9 | 0 | 9 |
+| Wrong operator | 44 | 40 | 4 |
+| Deleted formula | 60 | 53 | 7 |
+| **Total** | **294** | **203 (69%)** | **91 (31%)** |
+
+- **No crashes:** all 77 copies (70 with errors, 7 clean) loaded and recalculated.
+- **Silent errors are expected for 2 types:** a hard-coded number keeps today's value, and a missing `$` changes nothing until the formula is copied. Only checks on the formulas themselves (not on values) can find these.
+- **The other 26 silent errors** changed a formula but not its value, for example a reference moved to a cell holding the same number. This matches Abraham & Erwig's warning (finding 3).
+- **Types are unbalanced:** only 9–10 "range off by one" and "missing `$`" errors, because few cells contain a range or a `$`. To fix later: choose a cell that fits the type, instead of a random cell.
+- Saving copies with `openpyxl` dropped Data Validation and Sparklines (warnings in the run), as known from R4. This does not affect formulas or values.
+
 ## Proposed design (to be confirmed by the tests below)
 
 1. **Three layers:**
@@ -120,7 +141,7 @@ Script: `scratch/r6/convert_and_check.py`. It converts each `.xls` to `.xlsx` wi
 - Confirm the cause of the `my_financial_model` mismatches (recalculate it in LibreOffice and compare).
 - Check the ExceLint GitHub repository for its benchmark files and annotations.
 - Confirm the names of CRR and CRP in the Abraham & Erwig paper (Table 3).
-- Write the injection script in `scratch/r6/` and test it on the 7 workbooks.
+- Balance the error types in the injection script (about the same number of each).
 - Confirm the error-type list in R2, then fill in the **Decision** below.
 
 ## Decision
