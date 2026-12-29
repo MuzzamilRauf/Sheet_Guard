@@ -1,6 +1,6 @@
 # R6: Benchmark dataset
 
-**Owner:** Muhammad Muzzamil Rauf · **Date:** 2026-12-28 · **Status:** In progress (datasets tested; injection script done; Decision not written)
+**Owner:** Muhammad Muzzamil Rauf · **Date:** 2026-12-28 · **Status:** Done
 
 ## Question
 How do we measure whether SheetGuard finds spreadsheet errors, and how often it raises false alarms, in a way that is repeatable and runs in CI?
@@ -36,6 +36,10 @@ Abraham & Erwig (2009) define **mutation operators for spreadsheets**, based on 
 | Missing `$` (absolute reference) | Make an absolute reference relative | `=$B$2*C5` → `=B2*C5` |
 | Wrong operator | Change `+` to `-`, or `*` to `/` | `=B5+B6` → `=B5-B6` |
 | Deleted formula (added after the Enron check, finding 6) | Clear a formula cell | `=SUM(H19:H20)` → empty |
+| Circular reference (R2) | Extend a total to include itself, or point a reference at a cell that uses this one | `=SUM(B5:B20)` in B21 → `=SUM(B5:B21)` |
+| Broken link (R2) | Replace a reference with `#REF!`, as Excel does when the cell is deleted | `=YEAR(G19)` → `=YEAR(#REF!)` |
+
+The final list of 9 types was decided in [R2](R2-error-taxonomy.md).
 
 A lesson from the same authors: about **47% of seeded faults were not detectable** when only one set of input values was used. So each injected error must be checked for whether it changes any value at all.
 
@@ -102,26 +106,29 @@ Script: `scratch/r6/convert_and_check.py`. It converts each `.xls` to `.xlsx` wi
 3. 3D references and defined-name ranges are rare in our data, but `formulas` cannot load files that contain them, so SheetGuard must report "not supported" clearly instead of failing.
 
 ### 7. Injected errors in our 7 models (tested 2026-12-29)
-Script: `scratch/r6/inject_errors.py` (seed 42). Per workbook: 1 clean copy and 10 copies with 3–5 errors each, written to `workbooks/benchmark/injected/` (git-ignored) with one answer key, `answer_key.json`. Each copy was then recalculated with `formulas` and compared with the clean copy.
+Script: `scratch/r6/inject_errors.py` (seed 42). Per workbook: 1 clean copy and 10 copies with 3–5 errors each, written to `workbooks/benchmark/injected/` (git-ignored) with one answer key, `answer_key.json`. Types are dealt in turn, and each is placed in a cell it fits, so the counts are balanced. Each copy was then recalculated with `formulas` and compared with the clean copy.
 
 | Error type | Planted | Visible | Silent |
 |---|---|---|---|
-| Wrong reference | 56 | 48 | 8 |
-| Range off by one | 10 | 7 | 3 |
-| Hard-coded number | 56 | 0 | 56 |
-| Reference to an empty cell | 59 | 55 | 4 |
-| Missing `$` | 9 | 0 | 9 |
-| Wrong operator | 44 | 40 | 4 |
-| Deleted formula | 60 | 53 | 7 |
-| **Total** | **294** | **203 (69%)** | **91 (31%)** |
+| Wrong reference | 35 | 30 | 5 |
+| Range off by one | 32 | 22 | 10 |
+| Hard-coded number | 33 | 0 | 33 |
+| Reference to an empty cell | 33 | 30 | 3 |
+| Missing `$` | 21 | 0 | 21 |
+| Wrong operator | 36 | 34 | 2 |
+| Deleted formula | 34 | 28 | 6 |
+| Circular reference | 36 | 34 | 2 |
+| Broken link | 34 | 33 | 1 |
+| **Total** | **294** | **211 (72%)** | **83 (28%)** |
 
-- **No crashes:** all 77 copies (70 with errors, 7 clean) loaded and recalculated.
+- **No crashes:** all 77 copies (70 with errors, 7 clean) loaded and recalculated, including the circular ones.
 - **Silent errors are expected for 2 types:** a hard-coded number keeps today's value, and a missing `$` changes nothing until the formula is copied. Only checks on the formulas themselves (not on values) can find these.
-- **The other 26 silent errors** changed a formula but not its value, for example a reference moved to a cell holding the same number. This matches Abraham & Erwig's warning (finding 3).
-- **Types are unbalanced:** only 9–10 "range off by one" and "missing `$`" errors, because few cells contain a range or a `$`. To fix later: choose a cell that fits the type, instead of a random cell.
+- **The other 29 silent errors** changed a formula but not its value, for example a reference moved to a cell holding the same number. This matches Abraham & Erwig's warning (finding 3).
+- **Missing `$` has fewer errors (21)**, because some workbooks have no absolute references to remove.
+- An earlier run, before the types were balanced and before R2 added circular references and broken links, planted only 9–10 errors of some types.
 - Saving copies with `openpyxl` dropped Data Validation and Sparklines (warnings in the run), as known from R4. This does not affect formulas or values.
 
-## Proposed design (to be confirmed by the tests below)
+## Proposed design (confirmed by findings 6 and 7)
 
 1. **Three layers:**
    - **Injected errors in our 7 financial models:** the main score, and the one CI enforces.
@@ -137,15 +144,21 @@ Script: `scratch/r6/inject_errors.py` (seed 42). Per workbook: 1 clean copy and 
 6. **CI rule:** the build fails if overall recall or precision drops by more than 2 points from the last accepted score.
 7. **Storage:** workbooks and copies stay git-ignored (licences). The repo keeps the injection script, the random seed and the answer keys, so anyone can rebuild the benchmark from the same downloads.
 
-## Still to do
-- Confirm the cause of the `my_financial_model` mismatches (recalculate it in LibreOffice and compare).
-- Check the ExceLint GitHub repository for its benchmark files and annotations.
-- Confirm the names of CRR and CRP in the Abraham & Erwig paper (Table 3).
-- Balance the error types in the injection script (about the same number of each).
-- Confirm the error-type list in R2, then fill in the **Decision** below.
-
 ## Decision
-*Not yet. To be written after the tests above.*
+1. **Use the proposed design above**, now tested:
+   - **Main score (CI):** the 7 financial models with 294 injected errors of the 9 MVP types (R2), plus 7 clean copies for false alarms.
+   - **Comparison:** the 156 EUSES and Enron files that `formulas` can load.
+   - **Realism check:** Enron's real errors; reported, not enforced in CI.
+2. **Score visible and silent errors separately.** Value checks can only find the 211 visible errors; the 83 silent ones need formula checks.
+3. **Target for the first version:** recall and adjusted precision of about **60%**, the same range as ExceLint (finding 4).
+4. **CI rule:** the build fails if overall recall or precision drops by more than 2 points from the last accepted score.
+5. **In Phase 3,** the injection script moves from `scratch/r6/` into the repo (for example `backend/benchmark/`), with the seed and the answer key. The workbooks and copies stay git-ignored.
+6. **SheetGuard requirements found here:** treat external links as fixed inputs, detect "precision as displayed", and report unsupported features (3D references, defined-name ranges) clearly instead of crashing.
+
+## Open items (do not block the decision)
+- Find the cause of the `my_financial_model` mismatches (probably out-of-date saved values; recalculate in LibreOffice to confirm).
+- Check the ExceLint GitHub repository for its benchmark files (R3).
+- Confirm the names of CRR and CRP in the Abraham & Erwig paper (Table 3).
 
 ## Sources
 - Hofer, Riboira, Wotawa, Abreu, Getzner: "On the Empirical Evaluation of Fault Localization Techniques for Spreadsheets", FASE 2013 (citation requested for Modified EUSES)
